@@ -23,8 +23,6 @@ const MAX_PLAUSIBLE_SPEED_KMH = 1000;
 const MANUAL_STOP_FLAG_KEY = '@Wheelz:manualStopRequested';
 const TRIPS_STORAGE_KEY = '@Wheelz:corridas';
 
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 export const DEBUG_LOG_KEY = '@Wheelz:debugLog';
 export const MAX_DEBUG_LINES = 500;
 
