@@ -62,8 +62,6 @@ function mpsToKmh(mps) {
 }
 
 // Gravação (CAIXA PRETA)
-import AsyncStorage from '@react-native-async-storage/async-storage';
-
 const DEBUG_LOG_KEY = '@Wheelz:debugLog';
 const MAX_DEBUG_LINES = 500;
 
