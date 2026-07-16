@@ -15,9 +15,8 @@ const STOPPED_SPEED_KMH = 5;
 const TRIP_END_TIMEOUT_MS = 5 * 60 * 1000;
 const GPS_ACCURACY_TRUST_THRESHOLD_M = 30;
 
-// ---- Novo: filtro de plausibilidade pro GPS mock ----
-// Nenhum carro sustenta >200km/h; qualquer leitura acima disso é ruído/artefato
-// do app de mock, não velocidade real — zeramos em vez de deixar contaminar o buffer.
+// ---- Filtro de plausibilidade pro GPS mock ----
+// Zeramos valores acima de 200km/h para não contaminar o buffer com ruídos do mock.
 const MAX_PLAUSIBLE_SPEED_KMH = 1000;
 
 const MANUAL_STOP_FLAG_KEY = '@Wheelz:manualStopRequested';
@@ -25,61 +24,6 @@ const TRIPS_STORAGE_KEY = '@Wheelz:corridas';
 
 export const DEBUG_LOG_KEY = '@Wheelz:debugLog';
 export const MAX_DEBUG_LINES = 500;
-
-export async function appendDebugLog(line) {
-  try {
-    const raw = (await AsyncStorage.getItem(DEBUG_LOG_KEY)) || '[]';
-    const lines = JSON.parse(raw);
-    const timestamp = new Date().toLocaleTimeString('pt-BR');
-    lines.push(`${timestamp} | ${line}`);
-    
-    if (lines.length > MAX_DEBUG_LINES) {
-      lines.shift(); // Remove a linha mais antiga se passar do limite
-    }
-    await AsyncStorage.setItem(DEBUG_LOG_KEY, JSON.stringify(lines));
-  } catch (e) {
-    console.log('Erro ao escrever log local:', e);
-  }
-}
-function haversineMeters(p1, p2) {
-  const R = 6371000; // Raio da Terra em metros
-  const dLat = ((p2.lat - p1.lat) * Math.PI) / 180;
-  const dLon = ((p2.lng - p1.lng) * Math.PI) / 180;
-  
-  const lat1Rad = (p1.lat * Math.PI) / 180;
-  const lat2Rad = (p2.lat * Math.PI) / 180;
-
-  const a =
-    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-    Math.sin(dLon / 2) * Math.sin(dLon / 2) * Math.cos(lat1Rad) * Math.cos(lat2Rad);
-  
-  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  return R * c; // Retorna a distância em metros
-}
-
-function mpsToKmh(mps) {
-  return (mps || 0) * 3.6;
-}
-
-// Gravação (CAIXA PRETA)
-const DEBUG_LOG_KEY = '@Wheelz:debugLog';
-const MAX_DEBUG_LINES = 500;
-
-export async function appendDebugLog(line) {
-  try {
-    const raw = (await AsyncStorage.getItem(DEBUG_LOG_KEY)) || '[]';
-    const lines = JSON.parse(raw);
-    const timestamp = new Date().toLocaleTimeString('pt-BR');
-    lines.push(`${timestamp} | ${line}`);
-    
-    if (lines.length > MAX_DEBUG_LINES) {
-      lines.shift(); // Remove a linha mais antiga se passar do limite
-    }
-    await AsyncStorage.setItem(DEBUG_LOG_KEY, JSON.stringify(lines));
-  } catch (e) {
-    console.log('Erro ao escrever log local:', e);
-  }
-}
 
 const STATES = {
   IDLE: 'idle',
@@ -107,7 +51,7 @@ function mpsToKmh(mps) {
 }
 
 function haversineMeters(a, b) {
-  const R = 6371000;
+  const R = 6371000; // Raio da Terra em metros
   const dLat = ((b.lat - a.lat) * Math.PI) / 180;
   const dLng = ((b.lng - a.lng) * Math.PI) / 180;
   const lat1 = (a.lat * Math.PI) / 180;
@@ -116,6 +60,23 @@ function haversineMeters(a, b) {
     Math.sin(dLat / 2) ** 2 +
     Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+// Gravação (CAIXA PRETA)
+export async function appendDebugLog(line) {
+  try {
+    const raw = (await AsyncStorage.getItem(DEBUG_LOG_KEY)) || '[]';
+    const lines = JSON.parse(raw);
+    const timestamp = new Date().toLocaleTimeString('pt-BR');
+    lines.push(`${timestamp} | ${line}`);
+    
+    if (lines.length > MAX_DEBUG_LINES) {
+      lines.shift(); // Remove a linha mais antiga se passar do limite
+    }
+    await AsyncStorage.setItem(DEBUG_LOG_KEY, JSON.stringify(lines));
+  } catch (e) {
+    console.log('Erro ao escrever log local:', e);
+  }
 }
 
 function evictOldBufferEntries() {
@@ -338,13 +299,10 @@ const backgroundTask = async () => {
           taskDesc: textNotification,
         });
       }
-      // =====================================================================
 
       // =====================================================================
-      // 👇 SEU LOG E CAIXA PRETA INSERIDOS AQUI!
+      // LOG E CAIXA PRETA
       // =====================================================================
-      // Se você tiver uma variável real que calcula a velocidade por distância, 
-      // substitua o 'speedKmh' abaixo por ela.
       const computedSpeedKmh = speedKmh; 
 
       const logMessage = `state=${currentState} nativeSpeed=${nativeSpeedKmh.toFixed(1)} computedSpeed=${computedSpeedKmh.toFixed(1)} used=${speedKmh.toFixed(1)}km/h acc=${accuracy?.toFixed(0)}m`;
@@ -354,7 +312,6 @@ const backgroundTask = async () => {
 
       // Grava na caixa preta do celular para ler depois offline!
       appendDebugLog(logMessage);
-      // =====================================================================
 
     } catch (err) {
       console.log('[Wheelz] Erro de localizacao:', err.message);
@@ -375,7 +332,7 @@ const options = {
   linkingURI: 'wheelzmvp://tracking',
   foregroundServiceType: 'location',
   parameters: {},
-  stopWithTask: true, // <--- NOVO: Força o Android a limpar a notificação ao parar
+  stopWithTask: true, // Força o Android a limpar a notificação ao fechar a tarefa
 };
 
 // ---------------------------------------------------------------------------
